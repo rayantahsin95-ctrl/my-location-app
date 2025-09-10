@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="GeoReminder">
+    <title>Location Reminder App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 100vw;
+            height: 100vh;
+            background: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .tabs {
+            display: flex;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: #6c757d;
+            transition: all 0.3s ease;
+        }
+
+        .tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .content {
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .tab-content {
+            display: none;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Map Section */
+        .map-container {
+            height: 100%;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 60%;
+            background: #e9ecef;
+            position: relative;
+        }
+
+        .map-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #6c757d;
+            z-index: 100;
+        }
+
+        .map-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 1000;
+        }
+
+        .map-btn {
+            background: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px;
+            margin: 5px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .map-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .reminder-form {
+            padding: 20px;
+            background: white;
+            height: 40%;
+            overflow-y: auto;
+        }
+
+        /* Form Styles */
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #495057;
+            font-size: 14px;
+        }
+
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .radius-slider {
+            width: 100%;
+            margin: 10px 0;
+        }
+
+        .radius-display {
+            text-align: center;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            width: 100%;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            padding: 8px 12px;
+            font-size: 12px;
+        }
+
+        /* Reminders List */
+        .reminders-container {
+            padding: 20px;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .reminder-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            border-left: 4px solid #667eea;
+            transition: transform 0.2s ease;
+        }
+
+        .reminder-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .reminder-card.active {
+            border-left-color: #28a745;
+        }
+
+        .reminder-card.triggered {
+            border-left-color: #ffc107;
+            background: #fff8e1;
+        }
+
+        .reminder-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .reminder-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2d3748;
+        }
+
+        .reminder-status {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-triggered {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .reminder-info {
+            color: #6c757d;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .reminder-location {
+            color: #495057;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .reminder-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* Settings */
+        .settings-container {
+            padding: 20px;
+        }
+
+        .settings-section {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .settings-section h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .status-enabled {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-disabled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .no-reminders {
+            text-align: center;
+            padding: 40px 20px;
+            color: #6c757d;
+            font-style: italic;
+        }
+
+        .location-info {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #1565c0;
+        }
+
+        .distance-display {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+
+        .api-key-notice {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px;
+            color: #856404;
+        }
+
+        .api-key-notice h3 {
+            margin-bottom: 10px;
+            color: #856404;
+        }
+
+        .api-key-notice code {
+            background: #f8f9fa;
+            padding: 2px 4px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                padding: 15px;
+            }
+            
+            .header h1 {
+                font-size: 20px;
+            }
+            
+            .reminder-form {
+                padding: 15px;
+            }
+            
+            .reminders-container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📍 GeoReminder</h1>
+            <p>Location-based reminders that work anywhere</p>
+        </div>
+
+        <!-- API Key Notice -->
+        <div class="api-key-notice">
+            <h3>⚠️ Setup Required</h3>
+            <p><strong>Before using this app:</strong></p>
+            <ol style="margin: 10px 0; padding-left: 20px;">
+                <li>Get a Google Maps API key from <a href="https://console.cloud.google.com" target="_blank">Google Cloud Console</a></li>
+                <li>Replace <code>YOUR_API_KEY_HERE</code> in the script tag with your actual key</li>
+                <li>Enable "Maps JavaScript API" in your Google Cloud project</li>
+            </ol>
+            <p><em>The map will not load without a valid API key!</em></p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('map')">📍 Create</button>
+            <button class="tab" onclick="switchTab('list')">📋 Reminders</button>
+            <button class="tab" onclick="switchTab('settings')">⚙️ Settings</button>
+        </div>
+
+        <div class="content">
+            <!-- Map Tab -->
+            <div id="map-tab" class="tab-content active">
+                <div class="map-container">
+                    <div id="map">
+                        <div class="map-loading">
+                            <h3>🗺️ Loading Google Maps...</h3>
+                            <p>Please wait while we initialize the map</p>
+                            <div id="selectedLocation" class="location-info" style="display: none;">
+                                <strong>Selected Location:</strong>
+                                <div id="locationText">No location selected</div>
+                                <div id="accuracyInfo" class="distance-display"></div>
+                            </div>
+                        </div>
+                        <div class="map-controls">
+                            <button class="map-btn" onclick="getCurrentLocation()">📍 My Location</button>
+                            <button class="map-btn" onclick="clearSelection()">✕ Clear</button>
+                        </div>
+                    </div>
+                    
+                    <div class="reminder-form">
+                        <div class="form-group">
+                            <label for="taskInput">Task/Reminder</label>
+                            <textarea id="taskInput" placeholder="Enter your reminder task..." rows="2"></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="radiusSlider">Trigger Radius</label>
+                            <div class="radius-display" id="radiusDisplay">50 meters</div>
+                            <input type="range" id="radiusSlider" class="radius-slider" min="5" max="500" value="50" oninput="updateRadius()">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="soundSelect">Notification Sound</label>
+                            <select id="soundSelect">
+                                <option value="default">Default Notification</option>
+                                <option value="bell">Bell</option>
+                                <option value="chime">Chime</option>
+                                <option value="alert">Alert</option>
+                            </select>
+                        </div>
+                        
+                        <button class="btn btn-primary" onclick="createReminder()">Create Location Reminder</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reminders List Tab -->
+            <div id="list-tab" class="tab-content">
+                <div class="reminders-container">
+                    <div id="remindersList"></div>
+                </div>
+            </div>
+
+            <!-- Settings Tab -->
+            <div id="settings-tab" class="tab-content">
+                <div class="settings-container">
+                    <div class="settings-section">
+                        <h3>📍 Location Services</h3>
+                        <div id="locationStatus" class="status-indicator status-disabled">
+                            ❌ Location access not granted
+                        </div>
+                        <button class="btn btn-primary" onclick="requestLocationPermission()">Enable Location Access</button>
+                    </div>
+
+                    <div class="settings-section">
+                        <h3>🔔 Notifications</h3>
+                        <div id="notificationStatus" class="status-indicator status-disabled">
+                            ❌ Notification permission not granted
+                        </div>
+                        <button class="btn btn-primary" onclick="requestNotificationPermission()">Enable Notifications</button>
+                    </div>
+
+                    <div class="settings-section">
+                        <h3>⚡ Background Tracking</h3>
+                        <div class="status-indicator status-disabled">
+                            ⚠️ Limited in web browsers - works best when app is open
+                        </div>
+                        <p style="margin-top: 15px; color: #6c757d; font-size: 14px;">
+                            For full background tracking, consider installing as a PWA or use a native mobile app.
+                        </p>
+                    </div>
+
+                    <div class="settings-section">
+                        <h3>📊 Current Status</h3>
+                        <div id="trackingStatus">
+                            <div>Active Reminders: <span id="activeCount">0</span></div>
+                            <div>Current Location: <span id="currentLocationText">Unknown</span></div>
+                            <div>Last Update: <span id="lastUpdateTime">Never</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Maps API -->
+    <!-- IMPORTANT: Replace YOUR_API_KEY_HERE with your actual Google Maps API key -->
+    <script async defer 
+        src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY_HERE&callback=initMap&libraries=geometry">
+    </script>
+
+    <script>
+        // Global variables
+        let reminders = [];
+        let currentLocation = null;
+        let selectedLocation = null;
+        let watchId = null;
+        let isTracking = false;
+        let map = null;
+        let currentLocationMarker = null;
+        let selectedLocationMarker = null;
+        let radiusCircle = null;
+        let reminderMarkers = [];
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+        });
+
+        function initializeApp() {
+            loadReminders();
+            updateUI();
+            checkPermissions();
+            
+            // Note: Google Maps will initialize via callback
+        }
+
+        // Google Maps initialization callback
+        function initMap() {
+            // Default to New York City
+            const defaultLocation = { lat: 40.7128, lng: -74.0060 };
+            
+            map = new google.maps.Map(document.getElementById('map'), {
+                zoom: 15,
+                center: defaultLocation,
+                mapTypeControl: true,
+                streetViewControl: false,
+                fullscreenControl: false,
+                styles: [
+                    {
+                        featureType: 'poi',
+                        elementType: 'labels',
+                        stylers: [{ visibility: 'on' }]
+                    }
+                ]
+            });
+
+            // Add click event to map
+            map.addListener('click', function(event) {
+                handleMapClick(event);
+            });
+
+            // Initialize with current location if available
+            if (navigator.geolocation) {
+                getCurrentLocation();
+                startLocationTracking();
+            }
+
+            // Load existing reminders on map
+            displayRemindersOnMap();
+            
+            // Hide loading message
+            document.querySelector('.map-loading').style.display = 'none';
+        }
+
+        function handleMapClick(event) {
+            const lat = event.latLng.lat();
+            const lng = event.latLng.lng();
+            
+            selectedLocation = { lat, lng };
+            
+            // Remove existing marker if any
+            if (selectedLocationMarker) {
+                selectedLocationMarker.setMap(null);
+            }
+            
+            // Add new marker
+            selectedLocationMarker = new google.maps.Marker({
+                position: selectedLocation,
+                map: map,
+                title: 'Selected Location',
+                icon: {
+                    url: 'data:image/svg+xml;base64,' + btoa(`
+                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+                            <circle cx="16" cy="16" r="12" fill="#dc3545" stroke="white" stroke-width="3"/>
+                            <circle cx="16" cy="16" r="4" fill="white"/>
+                        </svg>
+                    `),
+                    scaledSize: new google.maps.Size(32, 32),
+                    anchor: new google.maps.Point(16, 16)
+                }
+            });
+            
+            // Update radius circle
+            updateRadiusCircle();
+            
+            // Update UI
+            document.getElementById('selectedLocation').style.display = 'block';
+            document.getElementById('locationText').textContent = 
+                `Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`;
+            
+            // Reverse geocoding to get address
+            const geocoder = new google.maps.Geocoder();
+            geocoder.geocode({ location: selectedLocation }, function(results, status) {
+                if (status === 'OK' && results[0]) {
+                    document.getElementById('accuracyInfo').textContent = 
+                        `Address: ${results[0].formatted_address}`;
+                }
+            });
+        }
+
+        function updateRadiusCircle() {
+            if (!selectedLocation) return;
+            
+            // Remove existing circle
+            if (radiusCircle) {
+                radiusCircle.setMap(null);
+            }
+            
+            const radius = parseInt(document.getElementById('radiusSlider').value);
+            
+            // Add new circle
+            radiusCircle = new google.maps.Circle({
+                center: selectedLocation,
+                radius: radius,
+                map: map,
+                fillColor: '#dc3545',
+                fillOpacity: 0.2,
+                strokeColor: '#dc3545',
+                strokeOpacity: 0.8,
+                strokeWeight: 2,
+                editable: false
+            });
+        }
+
+        function displayRemindersOnMap() {
+            // Clear existing markers
+            reminderMarkers.forEach(marker => marker.setMap(null));
+            reminderMarkers = [];
+            
+            reminders.forEach(reminder => {
+                if (reminder.location) {
+                    const color = reminder.status === 'active' ? '#28a745' : '#ffc107';
+                    
+                    const marker = new google.maps.Marker({
+                        position: reminder.location,
+                        map: map,
+                        title: reminder.task,
+                        icon: {
+                            url: 'data:image/svg+xml;base64,' + btoa(`
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" fill="${color}" stroke="white" stroke-width="2"/>
+                                    <text x="12" y="16" text-anchor="middle" fill="white" font-size="12" font-weight="bold">R</text>
+                                </svg>
+                            `),
+                            scaledSize: new google.maps.Size(24, 24),
+                            anchor: new google.maps.Point(12, 12)
+                        }
+                    });
+                    
+                    // Add radius circle for each reminder
+                    const circle = new google.maps.Circle({
+                        center: reminder.location,
+                        radius: reminder.radius,
+                        map: map,
+                        fillColor: color,
+                        fillOpacity: 0.1,
+                        strokeColor: color,
+                        strokeOpacity: 0.5,
+                        strokeWeight: 1
+                    });
+                    
+                    // Info window
+                    const infoWindow = new google.maps.InfoWindow({
+                        content: `
+                            <div style="max-width: 200px;">
+                                <h4 style="margin: 0 0 8px 0; color: #333;">${reminder.task}</h4>
+                                <p style="margin: 0; color: #666; font-size: 12px;">
+                                    Radius: ${reminder.radius}m<br>
+                                    Status: ${reminder.status}<br>
+                                    ${reminder.triggered ? `Triggered: ${new Date(reminder.triggeredAt).toLocaleString()}` : ''}
+                                </p>
+                            </div>
+                        `
+                    });
+                    
+                    marker.addListener('click', function() {
+                        infoWindow.open(map, marker);
+                    });
+                    
+                    reminderMarkers.push(marker);
+                    reminderMarkers.push({ setMap: (m) => circle.setMap(m) }); // Store circle too
+                }
+            });
+        }
+
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(tabName + '-tab').classList.add('active');
+            
+            if (tabName === 'list') {
+                displayReminders();
+            } else if (tabName === 'settings') {
+                updateSettingsStatus();
+            } else if (tabName === 'map') {
+                // Trigger map resize when switching back to map tab
+                if (map) {
+                    setTimeout(() => {
+                        google.maps.event.trigger(map, 'resize');
+                    }, 100);
+                }
+            }
+        }
+
+        function getCurrentLocation() {
+            if (!navigator.geolocation) {
+                alert('Geolocation is not supported by this browser.');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    currentLocation = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                        accuracy: position.coords.accuracy
+                    };
+                    
+                    // Update map center and add current location marker
+                    if (map) {
+                        map.setCenter(currentLocation);
+                        
+                        // Remove existing marker if any
+                        if (currentLocationMarker) {
+                            currentLocationMarker.setMap(null);
+                        }
+                        
+                        // Add current location marker
+                        currentLocationMarker = new google.maps.Marker({
+                            position: currentLocation,
+                            map: map,
+                            title: 'Your Current Location',
+                            icon: {
+                                url: 'data:image/svg+xml;base64,' + btoa(`
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">
+                                        <circle cx="10" cy="10" r="8" fill="#007bff" stroke="white" stroke-width="3"/>
+                                        <circle cx="10" cy="10" r="3" fill="white"/>
+                                    </svg>
+                                `),
+                                scaledSize: new google.maps.Size(20, 20),
+                                anchor: new google.maps.Point(10, 10)
+                            }
+                        });
+                        
+                        // Add accuracy circle
+                        new google.maps.Circle({
+                            center: currentLocation,
+                            radius: currentLocation.accuracy,
+                            map: map,
+                            fillColor: '#007bff',
+                            fillOpacity: 0.1,
+                            strokeColor: '#007bff',
+                            strokeOpacity: 0.3,
+                            strokeWeight: 1
+                        });
+                    }
+                    
+                    updateSettingsStatus();
+                },
+                function(error) {
+                    let message;
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            message = "Location access denied by user.";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            message = "Location information is unavailable.";
+                            break;
+                        case error.TIMEOUT:
+                            message = "Location request timed out.";
+                            break;
+                        default:
+                            message = "An unknown error occurred.";
+                            break;
+                    }
+                    alert(message);
+                }
+            );
+        }
+
+        function clearSelection() {
+            selectedLocation = null;
+            
+            if (selectedLocationMarker) {
+                selectedLocationMarker.setMap(null);
+                selectedLocationMarker = null;
+            }
+            
+            if (radiusCircle) {
+                radiusCircle.setMap(null);
+                radiusCircle = null;
+            }
+            
+            document.getElementById('selectedLocation').style.display = 'none';
+        }
+
+        function updateRadius() {
+            const radius = document.getElementById('radiusSlider').value;
+            document.getElementById('radiusDisplay').textContent = radius + ' meters';
+            updateRadiusCircle();
+        }
+
+        function createReminder() {
+            const task = document.getElementById('taskInput').value.trim();
+            const radius = parseInt(document.getElementById('radiusSlider').value);
+            const sound = document.getElementById('soundSelect').value;
+            
+            if (!task) {
+                alert('Please enter a task/reminder!');
+                return;
+            }
+            
+            if (!selectedLocation) {
+                alert('Please select a location on the map!');
+                return;
+            }
+            
+            const reminder = {
+                id: Date.now(),
+                task: task,
+                location: selectedLocation,
+                radius: radius,
+                sound: sound,
+                status: 'active',
+                created: new Date(),
+                triggered: false
+            };
+            
+            reminders.push(reminder);
+            saveReminders();
+            
+            // Clear form
+            document.getElementById('taskInput').value = '';
+            clearSelection();
+            document.getElementById('radiusSlider').value = 50;
+            updateRadius();
+            
+            alert(`Reminder "${task}" created with ${radius}m radius!`);
+            displayRemindersOnMap();
+        }
+
+        function startLocationTracking() {
+            if (!navigator.geolocation) return;
+            
+            watchId = navigator.geolocation.watchPosition(
+                function(position) {
+                    currentLocation = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                        accuracy: position.coords.accuracy,
+                        timestamp: new Date()
+                    };
+                    
+                    checkLocationReminders();
+                    updateSettingsStatus();
+                },
+                function(error) {
+                    console.error('Location tracking error:', error);
+                },
+                {
+                    enableHighAccuracy: true,
+                    maximumAge: 30000,
+                    timeout: 27000
+                }
+            );
+            
+            isTracking = true;
+        }
+
+        function checkLocationReminders() {
+            if (!currentLocation) return;
+            
+            reminders.forEach(reminder => {
+                if (reminder.status === 'active' && !reminder.triggered) {
+                    const distance = calculateDistance(
+                        currentLocation.lat, currentLocation.lng,
+                        reminder.location.lat, reminder.location.lng
+                    );
+                    
+                    if (distance <= reminder.radius) {
+                        triggerReminder(reminder);
+                    }
+                }
+            });
+        }
+
+        function calculateDistance(lat1, lng1, lat2, lng2) {
+            const R = 6371e3; // Earth's radius in meters
+            const φ1 = lat1 * Math.PI/180;
+            const φ2 = lat2 * Math.PI/180;
+            const Δφ = (lat2-lat1
